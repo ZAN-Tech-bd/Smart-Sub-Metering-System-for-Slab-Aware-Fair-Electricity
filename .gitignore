@@ -1,0 +1,10 @@
+.DS_Store
+*.swp
+*.swo
+*~
+build/
+.pio/
+.vscode/ipch/
+*.bin
+*.elf
+*.map
