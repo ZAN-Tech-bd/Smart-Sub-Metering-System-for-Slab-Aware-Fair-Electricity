@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "commit": "a4f5bef",
+  "url": "https://raw.githubusercontent.com/ZAN-Tech-bd/Smart-Sub-Metering-System-for-Slab-Aware-Fair-Electricity/ota-release/firmware.bin",
+  "notes": "Fix GITHUB_TOKEN env in OTA release publish step ",
+  "built_at": "2026-12-19T19:31:45Z"
+}
