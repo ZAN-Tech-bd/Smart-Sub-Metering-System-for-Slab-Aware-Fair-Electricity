@@ -62,6 +62,8 @@ jobs:
           ls -lh ota_out/firmware.bin
 
       - name: Publish firmware.bin & version.json to ota-release branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p /tmp/ota-publish
           cp ota_out/firmware.bin /tmp/ota-publish/firmware.bin
