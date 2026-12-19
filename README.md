@@ -1,16 +1,23 @@
 # Smart Sub-Metering System for Slab-Aware Fair Electricity
 
-ESP32-based smart AC energy sub-metering prototype using **Peacefair PZEM-004T-100A (V4.0)** with a **100A Closed CT** and a **0.96" I2C White OLED display (`JMD0.96D-1`)**.
+ESP32-based smart AC energy sub-metering prototype using **Peacefair PZEM-004T-100A (V4.0)** with a **100A Closed CT**, **0.96" I2C White OLED display (`JMD0.96D-1`)**, **Wi-Fi Captive Portal provisioning**, and **GitHub-backed OTA auto-updates**.
 
 ![Live OLED Sub-Meter Reading](docs/images/oled-live-reading.jpg)
 
 ---
 
-## Current Milestone (Hardware Verification)
+## Features Implemented
 
-- [x] Verified **PZEM-004T-100A (V4.0)** AC voltage, current, active power, energy (kWh), frequency, and power factor readings over UART2 (`9600 bps`, Modbus-RTU).
-- [x] Integrated **0.96" 128×64 I2C OLED (`JMD0.96D-1`)** with automatic I2C address detection (`0x3C` / `0x3D`) displaying live telemetry.
-- [x] Resolved ESP32 Arduino Core `4.0.0` `Serial2` initialization ordering by constructing `PZEM004Tv30` inside `setup()`.
+- **Live AC Energy Metering:** Reads Voltage, Current, Active Power, Energy (kWh), Frequency, and Power Factor from PZEM-004T V4.0 over UART2 (`9600 bps`, Modbus-RTU).
+- **0.96" I2C OLED Display:** Auto-detects I2C address (`0x3C` / `0x3D`) and displays live telemetry, Wi-Fi IP address, Hotspot setup instructions, and live OTA flash progress bar.
+- **Wi-Fi Captive Portal Provisioning:**
+  - Automatically connects to saved Wi-Fi (stored in ESP32 NVS `Preferences`).
+  - If no Wi-Fi is saved or connection fails within 12 seconds, opens hotspot **`SmartSubMeter-Setup`** (`http://192.168.4.1`) with nearby Wi-Fi scan and password entry.
+  - Hold ESP32 `BOOT` (`GPIO 0`) for 3 seconds or click **Change / Reset Wi-Fi** on the dashboard to reconfigure anytime.
+- **GitHub OTA Firmware Auto-Update:**
+  - **GitHub Actions CI** (`.github/workflows/build-ota-firmware.yml`) automatically compiles `firmware/smart_submeter` on every push/edit to `main` and publishes `firmware.bin` + `version.json` to the `ota-release` branch.
+  - **One-Click Dashboard Update:** Click **Check GitHub** or **Update Latest Firmware** from `http://<ESP32_IP>/` to download and flash the latest release over HTTPS (with OLED progress bar).
+  - **Scheduled Auto-Updates:** Configurable right from the dashboard — **Every 1 Day (default)**, **Every 7 Days**, **Every 1 Month (30d)**, or **Manual Only**, with an **Auto-Install** toggle saved in NVS.
 
 ---
 
@@ -18,19 +25,17 @@ ESP32-based smart AC energy sub-metering prototype using **Peacefair PZEM-004T-1
 
 ```text
 .
+├── .github/workflows/
+│   └── build-ota-firmware.yml         # Auto-builds & publishes OTA binary on push to main
 ├── README.md
 ├── docs/
 │   ├── hardware-setup.md              # Full wiring guide, pinouts, safety notes & photos
-│   └── images/
-│       ├── pzem004t-v4-pcb-front.jpg  # PZEM-004T V4.0 top PCB & wiring
-│       ├── pzem004t-v4-pcb-back.jpg   # PZEM-004T V4.0 back PCB & HV isolation slot
-│       ├── bench-test-setup.jpg       # Benchtop ESP32 + PZEM + CT + load test
-│       ├── oled-jmd096d1-front.jpg    # 0.96" OLED front pin labels
-│       ├── oled-jmd096d1-back.jpg     # 0.96" OLED back PCB & I2C address pads
-│       └── oled-live-reading.jpg      # Verified live display output
+│   └── images/                        # PCB, OLED, and benchtop verification photos
 └── firmware/
+    ├── smart_submeter/
+    │   └── smart_submeter.ino         # Main firmware (PZEM + OLED + Captive Portal + GitHub OTA)
     └── pzem_oled_test/
-        └── pzem_oled_test.ino         # ESP32 + PZEM-004T + OLED verification sketch
+        └── pzem_oled_test.ino         # Minimal bench test sketch (PZEM + OLED only)
 ```
 
 ---
@@ -53,33 +58,21 @@ ESP32-based smart AC energy sub-metering prototype using **Peacefair PZEM-004T-1
 | `SCL` | `GPIO 22` |
 | `SDA` | `GPIO 21` |
 
-See [docs/hardware-setup.md](docs/hardware-setup.md) for the AC mains terminal layout, Closed CT rules, safety precautions, and step-by-step hardware photos.
+See [docs/hardware-setup.md](docs/hardware-setup.md) for AC mains terminal layout, Closed CT single-wire rules, safety precautions, and hardware photos.
 
 ---
 
-## Build & Upload (`arduino-cli`)
+## Initial USB Flash (`arduino-cli`)
 
-### Required Libraries
-- `PZEM004Tv30` (Jakub Mandula)
-- `Adafruit SSD1306`
-- `Adafruit GFX Library`
+After flashing once over USB with `PartitionScheme=min_spiffs` (dual 1.9 MB OTA slots), all future firmware updates can be done wirelessly over GitHub OTA!
 
 ```bash
 arduino-cli lib install "PZEM004Tv30" "Adafruit SSD1306" "Adafruit GFX Library"
-```
 
-### Compile & Flash
-> **Note:** On CH340 USB-to-serial ESP32 boards (`/dev/cu.wchusbserial*` on macOS), flashing at `115200` baud avoids serial corruption seen at `921600`.
-
-```bash
 arduino-cli compile --upload \
   -p /dev/cu.wchusbserial110 \
-  --fqbn esp32:esp32:esp32:UploadSpeed=115200 \
-  firmware/pzem_oled_test
+  --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs,UploadSpeed=115200 \
+  firmware/smart_submeter
 ```
 
-### Verified Serial Output (`115200 baud`)
-```text
-[STATUS] OLED: OK | PZEM: OK
-  V: 230.0 V | I: 0.000 A | P: 3.1 W | E: 0.003 kWh | F: 49.9 Hz | PF: 1.00
-```
+> **Note:** On CH340 USB-to-serial ESP32 boards (`/dev/cu.wchusbserial*` on macOS), flashing at `115200` baud avoids serial corruption seen at `921600`.
